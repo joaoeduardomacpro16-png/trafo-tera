@@ -23,7 +23,7 @@ export const Navbar: React.FC = () => {
         {/* Zona 1: Logotipo */}
         <a
           href="#inicio"
-          aria-label="TeraVolt Transformadores - Página inicial"
+          aria-label="Trafo Tera Transformadores - Página inicial"
           className="focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-600 rounded"
         >
           <BrandLogo variant="light" />

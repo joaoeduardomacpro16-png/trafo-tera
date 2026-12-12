@@ -12,8 +12,8 @@ export interface ConfigurableSpec {
 }
 
 export const COMPANY_CONFIG = {
-  name: 'TeraVolt',
-  legalName: 'TeraVolt Transformadores Industriais Ltda.',
+  name: 'Trafo Tera',
+  legalName: 'Trafo Tera Transformadores Industriais Ltda.',
   shortDescription:
     'Especializada na fabricação, comercialização e fornecimento de transformadores de baixa tensão de 5 kVA a 500 kVA para aplicações industriais, comerciais e prediais.',
 
@@ -25,7 +25,7 @@ export const COMPANY_CONFIG = {
 
   // Informações de contato configuráveis para o rodapé e página de contato
   phoneDisplay: '(41) 99818-3358',
-  email: 'comercial@teravolt.ind.br',
+  email: 'comercial@trafotera.ind.br',
   address: 'Distrito Industrial — Avenida das Indústrias, 1500 · São Paulo / SP',
   serviceHours: 'Segunda a Sexta, das 08h às 18h',
   copyrightYear: 2026,
