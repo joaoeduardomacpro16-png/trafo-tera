@@ -1,0 +1,6 @@
+{
+  "name": "TeraVolt Transformadores",
+  "description": "Fabricação, comercialização e fornecimento de transformadores de baixa tensão de 5 kVA a 500 kVA em 220V e 380V.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
