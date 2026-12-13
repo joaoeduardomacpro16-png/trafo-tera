@@ -1,7 +1,32 @@
-import React, { useState } from 'react';
-import { ArrowRight, ChevronDown } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 
-const HERO_IMAGE = '/src/assets/images/hero_industrial_transformers_1796983331857.jpg';
+export interface HeroSlide {
+  image: string;
+  alt?: string;
+  fit?: 'cover' | 'contain';
+}
+
+const DEFAULT_INTERVAL_MS = 4000;
+
+const DEFAULT_SLIDES: HeroSlide[] = [
+  {
+    image: '/src/assets/images/hero_industrial_transformers_1796983331857.jpg',
+    alt: 'Linha fabril de transformadores de baixa tensão industriais',
+    fit: 'cover',
+  },
+  {
+    image: '/assets/aistudio/98344b84-8070-43b8-9166-af788933b4d8_70324143.png',
+    alt: 'Transformador trifásico com bobinas de cobre e terminais 220V, 380V e Neutro',
+    fit: 'contain',
+  },
+  {
+    image: '/assets/aistudio/55ffa6f4-f948-47c5-88c1-618883c8f131_3df16f46.png',
+    alt: 'Linha de produção industrial com transformadores trifásicos de baixa tensão',
+    fit: 'cover',
+  },
+];
 
 const KEY_HIGHLIGHTS = [
   { label: 'Faixa de Potência', value: '5 kVA a 500 kVA' },
@@ -16,56 +41,251 @@ const KEY_HIGHLIGHTS = [
   { label: 'Projetos Específicos', value: 'Sob Consulta Técnica' },
 ];
 
+function normalizeSlidesPayload(raw: unknown): { slides: HeroSlide[]; intervalMs: number } | null {
+  if (!raw) return null;
+
+  const rawList = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'object' && raw !== null && Array.isArray((raw as { slides?: unknown }).slides)
+      ? (raw as { slides: unknown[] }).slides
+      : null;
+
+  if (!rawList) return null;
+
+  const parsed: HeroSlide[] = rawList
+    .map<HeroSlide | null>((entry, idx) => {
+      if (typeof entry === 'string' && entry.trim()) {
+        return {
+          image: entry.trim(),
+          alt: `Transformadores de baixa tensão Trafo Tera - Slide ${idx + 1}`,
+        };
+      }
+      if (typeof entry === 'object' && entry !== null) {
+        const obj = entry as { image?: unknown; alt?: unknown; fit?: unknown };
+        if (typeof obj.image === 'string' && obj.image.trim()) {
+          return {
+            image: obj.image.trim(),
+            alt:
+              typeof obj.alt === 'string' && obj.alt.trim()
+                ? obj.alt.trim()
+                : `Transformadores de baixa tensão Trafo Tera - Slide ${idx + 1}`,
+            fit: obj.fit === 'contain' ? 'contain' : 'cover',
+          };
+        }
+      }
+      return null;
+    })
+    .filter((item): item is HeroSlide => item !== null);
+
+  if (parsed.length === 0) return null;
+
+  const customInterval =
+    !Array.isArray(raw) &&
+    typeof raw === 'object' &&
+    raw !== null &&
+    typeof (raw as { intervalMs?: unknown }).intervalMs === 'number' &&
+    (raw as { intervalMs: number }).intervalMs >= 1500
+      ? (raw as { intervalMs: number }).intervalMs
+      : DEFAULT_INTERVAL_MS;
+
+  return { slides: parsed, intervalMs: customInterval };
+}
+
 export const HeroSection: React.FC = () => {
-  const [imgError, setImgError] = useState(false);
+  const [slides, setSlides] = useState<HeroSlide[]>(DEFAULT_SLIDES);
+  const [intervalMs, setIntervalMs] = useState<number>(DEFAULT_INTERVAL_MS);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const touchStartX = useRef<number | null>(null);
+  const shouldReduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    let active = true;
+    fetch('/hero-slides.json', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active) return;
+        const normalized = normalizeSlidesPayload(data);
+        if (normalized) {
+          setSlides(normalized.slides);
+          setIntervalMs(normalized.intervalMs);
+          setCurrentIndex(0);
+        }
+      })
+      .catch(() => {
+        // Mantém DEFAULT_SLIDES se hero-slides.json não estiver acessível
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const totalSlides = slides.length;
+
+  const goToSlide = useCallback(
+    (index: number) => {
+      if (totalSlides <= 1) return;
+      setCurrentIndex(((index % totalSlides) + totalSlides) % totalSlides);
+    },
+    [totalSlides]
+  );
+
+  const goToNext = useCallback(() => {
+    goToSlide(currentIndex + 1);
+  }, [currentIndex, goToSlide]);
+
+  const goToPrev = useCallback(() => {
+    goToSlide(currentIndex - 1);
+  }, [currentIndex, goToSlide]);
+
+  useEffect(() => {
+    if (totalSlides <= 1 || isPaused || shouldReduceMotion) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setCurrentIndex((prev) => (prev + 1) % totalSlides);
+    }, intervalMs);
+
+    return () => window.clearInterval(timer);
+  }, [totalSlides, isPaused, intervalMs, currentIndex, shouldReduceMotion]);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+    const delta = touchStartX.current - endX;
+    touchStartX.current = null;
+    if (Math.abs(delta) > 40) {
+      if (delta > 0) {
+        goToNext();
+      } else {
+        goToPrev();
+      }
+    }
+  };
+
+  const activeSlide = slides[currentIndex] || DEFAULT_SLIDES[0];
+  const activeFailed = Boolean(failedImages[activeSlide.image]);
 
   return (
     <section id="inicio" className="relative bg-white">
-      {/* Banner principal */}
-      <div className="relative min-h-[540px] lg:min-h-[620px] w-full overflow-hidden bg-neutral-950">
-        {!imgError ? (
-          <img
-            src={HERO_IMAGE}
-            alt="Linha fabril de transformadores de baixa tensão industriais"
-            referrerPolicy="no-referrer"
-            onError={() => setImgError(true)}
-            className="absolute inset-0 h-full w-full object-cover object-center"
-          />
-        ) : (
-          <div
-            className="absolute inset-0 bg-gradient-to-br from-neutral-900 via-neutral-800 to-red-950"
-            aria-hidden="true"
-          />
-        )}
+      {/* Carrossel principal */}
+      <div
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="Destaques em Transformadores de Baixa Tensão"
+        onMouseEnter={() => setIsPaused(true)}
+        onMouseLeave={() => setIsPaused(false)}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        className="relative min-h-[460px] w-full overflow-hidden bg-neutral-950 md:aspect-[16/9] md:min-h-[420px] md:max-h-[calc(100vh-76px)]"
+      >
+        <AnimatePresence mode="sync" initial={false}>
+          <motion.div
+            key={`${activeSlide.image}-${currentIndex}`}
+            initial={
+              shouldReduceMotion || activeSlide.fit === 'contain'
+                ? { opacity: 0 }
+                : { opacity: 0, scale: 1.03 }
+            }
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+            className="absolute inset-0"
+          >
+            {!activeFailed ? (
+              activeSlide.fit === 'contain' ? (
+                <>
+                  {/* Em mobile ocupa 100% do slide mantendo topo e base inteiros */}
+                  <img
+                    src={activeSlide.image}
+                    alt={activeSlide.alt || 'Transformadores de baixa tensão industriais'}
+                    referrerPolicy="no-referrer"
+                    onError={() =>
+                      setFailedImages((prev) => ({ ...prev, [activeSlide.image]: true }))
+                    }
+                    className="h-full w-full object-cover object-center md:hidden"
+                  />
+                  {/* Em desktop/tablet preenche 100% em 16:9 sem cortes e sem faixas vazias */}
+                  <div className="relative hidden h-full w-full md:block">
+                    <img
+                      src={activeSlide.image}
+                      alt=""
+                      aria-hidden="true"
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full scale-105 object-cover object-center blur-md"
+                    />
+                    <img
+                      src={activeSlide.image}
+                      alt={activeSlide.alt || 'Transformadores de baixa tensão industriais'}
+                      referrerPolicy="no-referrer"
+                      onError={() =>
+                        setFailedImages((prev) => ({ ...prev, [activeSlide.image]: true }))
+                      }
+                      className="absolute inset-0 h-full w-full object-contain object-center [mask-image:linear-gradient(to_right,transparent,black_3%,black_97%,transparent)]"
+                    />
+                  </div>
+                </>
+              ) : (
+                <img
+                  src={activeSlide.image}
+                  alt={activeSlide.alt || 'Transformadores de baixa tensão industriais'}
+                  referrerPolicy="no-referrer"
+                  onError={() =>
+                    setFailedImages((prev) => ({ ...prev, [activeSlide.image]: true }))
+                  }
+                  className="h-full w-full object-cover object-center"
+                />
+              )
+            ) : (
+              <div
+                className="h-full w-full bg-gradient-to-br from-neutral-900 via-neutral-800 to-red-950"
+                aria-hidden="true"
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
 
         {/* Scrim de contraste medido para legibilidade WCAG AA+ */}
         <div
-          className="absolute inset-0 bg-gradient-to-r from-neutral-950/90 via-neutral-950/75 to-neutral-950/35"
+          className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-r from-neutral-950/90 via-neutral-950/65 to-neutral-950/20"
           aria-hidden="true"
         />
 
-        <div className="relative mx-auto flex min-h-[540px] lg:min-h-[620px] max-w-7xl items-center px-4 py-16 sm:px-6 lg:px-8">
-          <div className="max-w-3xl">
-            <p className="mb-4 text-xs sm:text-sm font-semibold tracking-wider text-red-400 uppercase">
-              Fabricação · Comercialização · Fornecimento Industrial
-            </p>
+        {/* Conteúdo textual fixo */}
+        <div className="relative z-20 flex min-h-[460px] w-full flex-col justify-center pt-10 pb-20 md:absolute md:inset-0 md:min-h-0 md:py-10">
+          {/* Palavras alinhadas o mais à esquerda possível, sem sobras */}
+          <div className="w-full pl-2 pr-4 sm:pl-3 lg:pl-4">
+            <div className="max-w-2xl">
+              <p className="mb-3 text-xs sm:text-sm font-semibold tracking-wider text-red-400 uppercase">
+                Fabricação · Comercialização · Fornecimento Industrial
+              </p>
 
-            <h1
-              className="font-display font-extrabold tracking-tight text-white leading-[1.08]"
-              style={{
-                fontSize: 'clamp(2rem, 4.2vw, 3.6rem)',
-                textWrap: 'balance',
-              }}
-            >
-              SOLUÇÕES EM TRANSFORMADORES DE BAIXA TENSÃO
-            </h1>
+              <h1
+                className="font-display font-extrabold tracking-tight text-white leading-[1.08]"
+                style={{
+                  fontSize: 'clamp(1.85rem, 4vw, 3.5rem)',
+                  textWrap: 'balance',
+                }}
+              >
+                SOLUÇÕES EM TRANSFORMADORES DE BAIXA TENSÃO
+              </h1>
 
-            <p className="mt-5 max-w-2xl text-base sm:text-lg leading-relaxed text-neutral-200">
-              Tecnologia, segurança e eficiência energética para atender às necessidades da sua
-              indústria.
-            </p>
+              <p className="mt-4 max-w-xl text-base sm:text-lg font-bold leading-relaxed text-white drop-shadow-sm">
+                Autotransformadores rebaixadores e elevadores de tensão, desenvolvidos para atender
+                com eficiência, qualidade e confiabilidade às mais diversas demandas industriais.
+              </p>
+            </div>
+          </div>
 
-            <div className="mt-8 flex flex-col sm:flex-row sm:items-center gap-4">
+          {/* Botões mantidos no alinhamento original */}
+          <div className="mx-auto mt-7 w-full max-w-7xl px-4 sm:px-14 lg:px-16">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
               <a
                 href="#orcamento"
                 className="inline-flex min-h-[48px] items-center justify-center gap-2 whitespace-nowrap rounded-md bg-red-600 px-6 py-3 text-sm font-bold tracking-wide text-white transition-all duration-150 hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
@@ -84,19 +304,94 @@ export const HeroSection: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Setas laterais de navegação */}
+        {totalSlides > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={goToPrev}
+              aria-label="Slide anterior"
+              className="absolute bottom-4 left-4 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-neutral-950/55 text-white backdrop-blur-sm transition-colors duration-150 hover:border-red-500 hover:bg-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:left-6"
+            >
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={goToNext}
+              aria-label="Próximo slide"
+              className="absolute bottom-4 right-4 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-neutral-950/55 text-white backdrop-blur-sm transition-colors duration-150 hover:border-red-500 hover:bg-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:right-6"
+            >
+              <ChevronRight className="h-5 w-5" aria-hidden="true" />
+            </button>
+
+            {/* Indicadores inferiores */}
+            <div
+              role="tablist"
+              aria-label="Seleção de imagem do banner"
+              className="absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5"
+            >
+              {slides.map((slide, index) => {
+                const isActive = index === currentIndex;
+                return (
+                  <button
+                    key={`${slide.image}-${index}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={`Ir para a imagem ${index + 1} de ${totalSlides}`}
+                    onClick={() => goToSlide(index)}
+                    className="flex min-h-[36px] items-center justify-center px-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white rounded"
+                  >
+                    <span
+                      className={`block h-2 rounded-full transition-all duration-300 ${
+                        isActive ? 'w-8 bg-red-600' : 'w-2.5 bg-white/55 hover:bg-white/90'
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
       </div>
 
-      {/* Faixa estrutural de dados-chave (4 colunas abaixo do banner) */}
-      <div className="border-b border-neutral-200 bg-neutral-50">
-        <div className="mx-auto grid max-w-7xl grid-cols-2 divide-x divide-y divide-neutral-200 lg:grid-cols-4 lg:divide-y-0">
-          {KEY_HIGHLIGHTS.map((item) => (
-            <div key={item.label} className="px-4 py-5 sm:px-6 lg:px-8">
-              <p className="text-xs font-medium text-neutral-500">{item.label}</p>
-              <p className="mt-1 font-mono text-sm sm:text-base font-semibold text-neutral-900 tabular-nums">
-                {item.value}
-              </p>
-            </div>
-          ))}
+      {/* Faixa contínua de dados-chave abaixo do banner */}
+      <div
+        className="marquee-wrapper relative overflow-hidden border-b border-neutral-200 bg-neutral-50 py-4"
+        aria-label="Destaques técnicos Trafo Tera"
+      >
+        <div className="mx-auto overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_3%,black_97%,transparent)]">
+          <div className="animate-marquee items-center">
+            {[0, 1].map((copyIndex) => (
+              <div
+                key={copyIndex}
+                aria-hidden={copyIndex === 1}
+                className="flex shrink-0 items-center"
+              >
+                {KEY_HIGHLIGHTS.map((item) => (
+                  <div
+                    key={`${copyIndex}-${item.label}`}
+                    className="flex shrink-0 items-center gap-6 px-6 sm:px-8"
+                  >
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full bg-red-600"
+                      aria-hidden="true"
+                    />
+                    <div className="whitespace-nowrap">
+                      <span className="text-xs font-bold tracking-wider text-red-600 uppercase">
+                        {item.label}:
+                      </span>{' '}
+                      <span className="font-mono text-sm sm:text-base font-bold text-neutral-900 tabular-nums">
+                        {item.value}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </section>

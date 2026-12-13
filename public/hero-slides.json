@@ -1,0 +1,19 @@
+{
+  "intervalMs": 4000,
+  "slides": [
+    {
+      "image": "/src/assets/images/hero_industrial_transformers_1796983331857.jpg",
+      "alt": "Linha fabril de transformadores de baixa tensão industriais"
+    },
+    {
+      "image": "/assets/aistudio/98344b84-8070-43b8-9166-af788933b4d8_70324143.png",
+      "alt": "Transformador trifásico com bobinas de cobre e terminais 220V, 380V e Neutro",
+      "fit": "contain"
+    },
+    {
+      "image": "/assets/aistudio/55ffa6f4-f948-47c5-88c1-618883c8f131_3df16f46.png",
+      "alt": "Linha de produção industrial com transformadores trifásicos de baixa tensão",
+      "fit": "cover"
+    }
+  ]
+}
