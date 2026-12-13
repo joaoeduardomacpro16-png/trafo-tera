@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useReducedMotion } from 'motion/react';
 import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 
 export interface HeroSlide {
@@ -108,9 +108,13 @@ export const HeroSection: React.FC = () => {
         if (!active) return;
         const normalized = normalizeSlidesPayload(data);
         if (normalized) {
-          setSlides(normalized.slides);
-          setIntervalMs(normalized.intervalMs);
-          setCurrentIndex(0);
+          setSlides((prev) =>
+            JSON.stringify(prev) === JSON.stringify(normalized.slides) ? prev : normalized.slides
+          );
+          setIntervalMs((prev) =>
+            prev === normalized.intervalMs ? prev : normalized.intervalMs
+          );
+          setCurrentIndex((prev) => (prev >= normalized.slides.length ? 0 : prev));
         }
       })
       .catch(() => {
@@ -121,6 +125,20 @@ export const HeroSection: React.FC = () => {
       active = false;
     };
   }, []);
+
+  // Pré-carrega e decodifica todas as imagens dos slides para evitar delay na primeira troca
+  useEffect(() => {
+    slides.forEach((slide) => {
+      if (!slide.image) return;
+      const img = new Image();
+      img.src = slide.image;
+      if (typeof img.decode === 'function') {
+        img.decode().catch(() => {
+          // Ignora erro de decodificação caso a imagem falhe
+        });
+      }
+    });
+  }, [slides]);
 
   const totalSlides = slides.length;
 
@@ -169,9 +187,6 @@ export const HeroSection: React.FC = () => {
     }
   };
 
-  const activeSlide = slides[currentIndex] || DEFAULT_SLIDES[0];
-  const activeFailed = Boolean(failedImages[activeSlide.image]);
-
   return (
     <section id="inicio" className="relative bg-white">
       {/* Carrossel principal */}
@@ -185,71 +200,84 @@ export const HeroSection: React.FC = () => {
         onTouchEnd={handleTouchEnd}
         className="relative min-h-[460px] w-full overflow-hidden bg-neutral-950 md:aspect-[16/9] md:min-h-[420px] md:max-h-[calc(100vh-76px)]"
       >
-        <AnimatePresence mode="sync" initial={false}>
-          <motion.div
-            key={`${activeSlide.image}-${currentIndex}`}
-            initial={
-              shouldReduceMotion || activeSlide.fit === 'contain'
-                ? { opacity: 0 }
-                : { opacity: 0, scale: 1.03 }
-            }
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute inset-0"
-          >
-            {!activeFailed ? (
-              activeSlide.fit === 'contain' ? (
-                <>
-                  {/* Em mobile ocupa 100% do slide mantendo topo e base inteiros */}
-                  <img
-                    src={activeSlide.image}
-                    alt={activeSlide.alt || 'Transformadores de baixa tensão industriais'}
-                    referrerPolicy="no-referrer"
-                    onError={() =>
-                      setFailedImages((prev) => ({ ...prev, [activeSlide.image]: true }))
-                    }
-                    className="h-full w-full object-cover object-center md:hidden"
-                  />
-                  {/* Em desktop/tablet preenche 100% em 16:9 sem cortes e sem faixas vazias */}
-                  <div className="relative hidden h-full w-full md:block">
+        {/* Todos os slides ficam montados e decodificados para transição instantânea sem delay */}
+        {slides.map((slide, index) => {
+          const isActive = index === currentIndex;
+          const hasFailed = Boolean(failedImages[slide.image]);
+          return (
+            <div
+              key={`${slide.image}-${index}`}
+              aria-hidden={!isActive}
+              className={`absolute inset-0 will-change-[opacity] transition-opacity ease-out ${
+                shouldReduceMotion ? 'duration-0' : 'duration-700'
+              } ${isActive ? 'z-[1] opacity-100' : 'z-0 opacity-0 pointer-events-none'}`}
+            >
+              {!hasFailed ? (
+                slide.fit === 'contain' ? (
+                  <>
+                    {/* Em mobile ocupa 100% do slide mantendo topo e base inteiros */}
                     <img
-                      src={activeSlide.image}
-                      alt=""
-                      aria-hidden="true"
-                      referrerPolicy="no-referrer"
-                      className="h-full w-full scale-105 object-cover object-center blur-md"
-                    />
-                    <img
-                      src={activeSlide.image}
-                      alt={activeSlide.alt || 'Transformadores de baixa tensão industriais'}
+                      src={slide.image}
+                      alt={slide.alt || 'Transformadores de baixa tensão industriais'}
+                      loading="eager"
+                      decoding={index === 0 ? 'sync' : 'async'}
                       referrerPolicy="no-referrer"
                       onError={() =>
-                        setFailedImages((prev) => ({ ...prev, [activeSlide.image]: true }))
+                        setFailedImages((prev) => ({ ...prev, [slide.image]: true }))
                       }
-                      className="absolute inset-0 h-full w-full object-contain object-center [mask-image:linear-gradient(to_right,transparent,black_3%,black_97%,transparent)]"
+                      className="h-full w-full object-cover object-center md:hidden"
                     />
-                  </div>
-                </>
+                    {/* Em desktop/tablet preenche 100% em 16:9 sem cortes e sem faixas vazias */}
+                    <div className="relative hidden h-full w-full md:block">
+                      <img
+                        src={slide.image}
+                        alt=""
+                        aria-hidden="true"
+                        loading="eager"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full scale-105 object-cover object-center blur-md"
+                      />
+                      <img
+                        src={slide.image}
+                        alt={slide.alt || 'Transformadores de baixa tensão industriais'}
+                        loading="eager"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        onError={() =>
+                          setFailedImages((prev) => ({ ...prev, [slide.image]: true }))
+                        }
+                        className="absolute inset-0 h-full w-full object-contain object-center [mask-image:linear-gradient(to_right,transparent,black_3%,black_97%,transparent)]"
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <img
+                    src={slide.image}
+                    alt={slide.alt || 'Transformadores de baixa tensão industriais'}
+                    loading="eager"
+                    decoding={index === 0 ? 'sync' : 'async'}
+                    referrerPolicy="no-referrer"
+                    onError={() =>
+                      setFailedImages((prev) => ({ ...prev, [slide.image]: true }))
+                    }
+                    className={`h-full w-full object-cover object-center ${
+                      shouldReduceMotion
+                        ? ''
+                        : 'transition-transform duration-[4000ms] ease-out ' +
+                          (isActive ? 'scale-100' : 'scale-[1.03]')
+                    }`}
+                  />
+                )
               ) : (
-                <img
-                  src={activeSlide.image}
-                  alt={activeSlide.alt || 'Transformadores de baixa tensão industriais'}
-                  referrerPolicy="no-referrer"
-                  onError={() =>
-                    setFailedImages((prev) => ({ ...prev, [activeSlide.image]: true }))
-                  }
-                  className="h-full w-full object-cover object-center"
+                <div
+                  className="h-full w-full bg-gradient-to-br from-neutral-900 via-neutral-800 to-red-950"
+                  aria-hidden="true"
                 />
-              )
-            ) : (
-              <div
-                className="h-full w-full bg-gradient-to-br from-neutral-900 via-neutral-800 to-red-950"
-                aria-hidden="true"
-              />
-            )}
-          </motion.div>
-        </AnimatePresence>
+              )}
+            </div>
+          );
+        })}
 
         {/* Scrim de contraste medido para legibilidade WCAG AA+ */}
         <div
