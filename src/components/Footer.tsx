@@ -8,6 +8,7 @@ const QUICK_LINKS = [
   { label: 'Informações Técnicas', href: '#especificacoes' },
   { label: 'Carregadores de Bateria', href: '#carregadores' },
   { label: 'Sobre Nós', href: '#sobre' },
+  { label: 'Sistema Fotovoltaico', href: '#fotovoltaico' },
   { label: 'Solicitar Orçamento', href: '#orcamento' },
 ];
 

@@ -10,6 +10,7 @@ import { ProductCatalog } from './components/ProductCatalog';
 import { TechnicalSpecs } from './components/TechnicalSpecs';
 import { BatteryChargersSection } from './components/BatteryChargersSection';
 import { AboutSection } from './components/AboutSection';
+import { SolarTransformersSection } from './components/SolarTransformersSection';
 import { QuoteSection } from './components/QuoteSection';
 import { Footer } from './components/Footer';
 import { WhatsAppFloatingButton } from './components/WhatsAppFloatingButton';
@@ -41,6 +42,14 @@ export default function App() {
     scrollToQuote();
   };
 
+  const handleSelectSolarQuote = () => {
+    setSelectedPower('Outra potência / Sob consulta');
+    setSelectedNote(
+      'Solicitação de orçamento para Transformador para Sistema Fotovoltaico. Informe a potência do inversor/usina e a tensão da rede (220V, 380V, 440V, 480V ou sob medida).'
+    );
+    scrollToQuote();
+  };
+
   return (
     <div className="min-h-screen bg-white text-neutral-900">
       <Navbar />
@@ -50,6 +59,7 @@ export default function App() {
         <TechnicalSpecs />
         <BatteryChargersSection onRequestQuote={handleSelectChargerQuote} />
         <AboutSection />
+        <SolarTransformersSection onRequestQuote={handleSelectSolarQuote} />
         <QuoteSection
           preselectedPower={selectedPower}
           preselectedVoltage={selectedVoltage}

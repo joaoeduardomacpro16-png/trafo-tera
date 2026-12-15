@@ -1,0 +1,20 @@
+{
+  "intervalMs": 4000,
+  "slides": [
+    {
+      "image": "/src/assets/images/solar_pv_plant_transformers_1797299300467.jpg",
+      "alt": "Usina solar fotovoltaica com placas solares e transformador industrial",
+      "fit": "cover"
+    },
+    {
+      "image": "/src/assets/images/solar_rooftop_industrial_pv_1797299300357.jpg",
+      "alt": "Cobertura industrial equipada com sistema de geração fotovoltaica",
+      "fit": "cover"
+    },
+    {
+      "image": "/src/assets/images/solar_ground_array_substation_1797299301869.jpg",
+      "alt": "Parque solar fotovoltaico integrado à estação de transformação elétrica",
+      "fit": "cover"
+    }
+  ]
+}

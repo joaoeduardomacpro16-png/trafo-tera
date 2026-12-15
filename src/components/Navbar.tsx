@@ -7,6 +7,7 @@ const NAV_LINKS = [
   { label: 'Produtos', href: '#produtos' },
   { label: 'Carregadores', href: '#carregadores' },
   { label: 'Sobre Nós', href: '#sobre' },
+  { label: 'Fotovoltaico', href: '#fotovoltaico' },
   { label: 'Contato', href: '#contato' },
 ];
 
