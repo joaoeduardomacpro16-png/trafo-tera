@@ -1,0 +1,20 @@
+{
+  "intervalMs": 4000,
+  "slides": [
+    {
+      "image": "/assets/aistudio/carregadores_ev_sem_marca_800x600_9d2a0e3f.png",
+      "alt": "Carregadores de baterias e eletropostos TRAFOTERA em vermelho e branco para veículos elétricos",
+      "fit": "contain"
+    },
+    {
+      "image": "/src/assets/images/charger_ev_eletroposto_1797293363148.jpg",
+      "alt": "Eletroposto comercial com carregadores rápidos para veículos elétricos",
+      "fit": "cover"
+    },
+    {
+      "image": "/src/assets/images/charger_forklift_station_1797293362858.jpg",
+      "alt": "Estação industrial de carregamento para empilhadeiras elétricas",
+      "fit": "cover"
+    }
+  ]
+}
