@@ -108,7 +108,7 @@ export const BatteryChargersSection: React.FC<BatteryChargersSectionProps> = ({
   const [slides, setSlides] = useState<ChargerSlide[]>(DEFAULT_SLIDES);
   const [intervalMs, setIntervalMs] = useState<number>(DEFAULT_INTERVAL_MS);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
+  const [timerTick, setTimerTick] = useState(0);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const touchStartX = useRef<number | null>(null);
   const shouldReduceMotion = useReducedMotion();
@@ -159,20 +159,23 @@ export const BatteryChargersSection: React.FC<BatteryChargersSectionProps> = ({
     (index: number) => {
       if (totalSlides <= 1) return;
       setCurrentIndex(((index % totalSlides) + totalSlides) % totalSlides);
+      setTimerTick((t) => t + 1);
     },
     [totalSlides]
   );
 
   const goToNext = useCallback(() => {
-    goToSlide(currentIndex + 1);
-  }, [currentIndex, goToSlide]);
+    setCurrentIndex((prev) => (prev + 1) % totalSlides);
+    setTimerTick((t) => t + 1);
+  }, [totalSlides]);
 
   const goToPrev = useCallback(() => {
-    goToSlide(currentIndex - 1);
-  }, [currentIndex, goToSlide]);
+    setCurrentIndex((prev) => (prev - 1 + totalSlides) % totalSlides);
+    setTimerTick((t) => t + 1);
+  }, [totalSlides]);
 
   useEffect(() => {
-    if (totalSlides <= 1 || isPaused || shouldReduceMotion) {
+    if (totalSlides <= 1) {
       return;
     }
     const timer = window.setInterval(() => {
@@ -180,7 +183,7 @@ export const BatteryChargersSection: React.FC<BatteryChargersSectionProps> = ({
     }, intervalMs);
 
     return () => window.clearInterval(timer);
-  }, [totalSlides, isPaused, intervalMs, currentIndex, shouldReduceMotion]);
+  }, [totalSlides, intervalMs, timerTick]);
 
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0]?.clientX ?? null;
@@ -211,41 +214,28 @@ export const BatteryChargersSection: React.FC<BatteryChargersSectionProps> = ({
         role="region"
         aria-roledescription="carousel"
         aria-label="Destaques em Carregadores de Baterias TRAFOTERA"
-        onMouseEnter={() => setIsPaused(true)}
-        onMouseLeave={() => setIsPaused(false)}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-        className="relative min-h-[460px] w-full overflow-hidden bg-neutral-950 md:aspect-[16/9] md:min-h-[420px] md:max-h-[calc(100vh-76px)]"
+        className="relative w-full overflow-hidden bg-neutral-950 md:aspect-[16/9] md:min-h-[470px] lg:min-h-[420px] md:max-h-[calc(100vh-76px)]"
       >
-        {/* Todos os slides ficam montados e decodificados para transição instantânea sem delay */}
-        {slides.map((slide, index) => {
-          const isActive = index === currentIndex;
-          const hasFailed = Boolean(failedImages[slide.image]);
-          return (
-            <div
-              key={`${slide.image}-${index}`}
-              aria-hidden={!isActive}
-              className={`absolute inset-0 will-change-[opacity] transition-opacity ease-out ${
-                shouldReduceMotion ? 'duration-0' : 'duration-700'
-              } ${isActive ? 'z-[1] opacity-100' : 'z-0 opacity-0 pointer-events-none'}`}
-            >
-              {!hasFailed ? (
-                slide.fit === 'contain' ? (
-                  <>
-                    {/* Em mobile ocupa 100% do slide mantendo topo e base inteiros */}
-                    <img
-                      src={slide.image}
-                      alt={slide.alt || 'Carregadores de baterias TRAFOTERA'}
-                      loading="eager"
-                      decoding={index === 0 ? 'sync' : 'async'}
-                      referrerPolicy="no-referrer"
-                      onError={() =>
-                        setFailedImages((prev) => ({ ...prev, [slide.image]: true }))
-                      }
-                      className="h-full w-full object-cover object-center md:hidden"
-                    />
-                    {/* Em desktop/tablet preenche 100% em 16:9 sem cortes e sem faixas vazias */}
-                    <div className="relative hidden h-full w-full md:block">
+        {/* Palco das imagens: 16:9 sem cortes no mobile e tela cheia no desktop */}
+        <div
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          className="relative aspect-[16/9] w-full overflow-hidden bg-neutral-950 md:absolute md:inset-0 md:aspect-auto md:h-full"
+        >
+          {slides.map((slide, index) => {
+            const isActive = index === currentIndex;
+            const hasFailed = Boolean(failedImages[slide.image]);
+            return (
+              <div
+                key={`${slide.image}-${index}`}
+                aria-hidden={!isActive}
+                className={`absolute inset-0 will-change-[opacity] transition-opacity ease-out ${
+                  shouldReduceMotion ? 'duration-0' : 'duration-700'
+                } ${isActive ? 'z-[1] opacity-100' : 'z-0 opacity-0 pointer-events-none'}`}
+              >
+                {!hasFailed ? (
+                  slide.fit === 'contain' ? (
+                    <div className="relative h-full w-full">
                       <img
                         src={slide.image}
                         alt=""
@@ -267,60 +257,117 @@ export const BatteryChargersSection: React.FC<BatteryChargersSectionProps> = ({
                         className="absolute inset-0 h-full w-full object-contain object-center [mask-image:linear-gradient(to_right,transparent,black_3%,black_97%,transparent)]"
                       />
                     </div>
-                  </>
+                  ) : (
+                    <img
+                      src={slide.image}
+                      alt={slide.alt || 'Carregadores de baterias TRAFOTERA'}
+                      loading="eager"
+                      decoding={index === 0 ? 'sync' : 'async'}
+                      referrerPolicy="no-referrer"
+                      onError={() =>
+                        setFailedImages((prev) => ({ ...prev, [slide.image]: true }))
+                      }
+                      className={`h-full w-full object-cover object-center ${
+                        shouldReduceMotion
+                          ? ''
+                          : 'transition-transform duration-[4000ms] ease-out ' +
+                            (isActive ? 'scale-100' : 'scale-[1.03]')
+                      }`}
+                    />
+                  )
                 ) : (
-                  <img
-                    src={slide.image}
-                    alt={slide.alt || 'Carregadores de baterias TRAFOTERA'}
-                    loading="eager"
-                    decoding={index === 0 ? 'sync' : 'async'}
-                    referrerPolicy="no-referrer"
-                    onError={() =>
-                      setFailedImages((prev) => ({ ...prev, [slide.image]: true }))
-                    }
-                    className={`h-full w-full object-cover object-center ${
-                      shouldReduceMotion
-                        ? ''
-                        : 'transition-transform duration-[4000ms] ease-out ' +
-                          (isActive ? 'scale-100' : 'scale-[1.03]')
-                    }`}
+                  <div
+                    className="h-full w-full bg-gradient-to-br from-neutral-900 via-neutral-800 to-red-950"
+                    aria-hidden="true"
                   />
-                )
-              ) : (
-                <div
-                  className="h-full w-full bg-gradient-to-br from-neutral-900 via-neutral-800 to-red-950"
-                  aria-hidden="true"
-                />
-              )}
-            </div>
-          );
-        })}
+                )}
+              </div>
+            );
+          })}
 
-        {/* Scrim de contraste medido para legibilidade WCAG AA+ */}
+          {/* Gradiente discreto na base do palco mobile para leitura dos controles */}
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-16 bg-gradient-to-t from-neutral-950/75 to-transparent md:hidden"
+            aria-hidden="true"
+          />
+
+          {/* Setas laterais de navegação */}
+          {totalSlides > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={goToPrev}
+                aria-label="Slide anterior de carregadores"
+                className="absolute bottom-2.5 left-3 z-30 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-neutral-950/60 text-white backdrop-blur-sm transition-colors duration-150 hover:border-red-500 hover:bg-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:bottom-4 md:left-4 md:h-11 md:w-11 lg:left-6"
+              >
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                onClick={goToNext}
+                aria-label="Próximo slide de carregadores"
+                className="absolute bottom-2.5 right-3 z-30 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-neutral-950/60 text-white backdrop-blur-sm transition-colors duration-150 hover:border-red-500 hover:bg-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:bottom-4 md:right-4 md:h-11 md:w-11 lg:right-6"
+              >
+                <ChevronRight className="h-5 w-5" aria-hidden="true" />
+              </button>
+
+              {/* Indicadores inferiores */}
+              <div
+                role="tablist"
+                aria-label="Seleção de imagem dos carregadores de baterias"
+                className="absolute bottom-2.5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 md:bottom-5"
+              >
+                {slides.map((slide, index) => {
+                  const isActive = index === currentIndex;
+                  return (
+                    <button
+                      key={`${slide.image}-${index}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      aria-label={`Ir para a imagem ${index + 1} de ${totalSlides}`}
+                      onClick={() => goToSlide(index)}
+                      className="flex min-h-[32px] items-center justify-center px-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white rounded md:min-h-[36px]"
+                    >
+                      <span
+                        className={`block h-2 rounded-full transition-all duration-300 ${
+                          isActive ? 'w-8 bg-red-600' : 'w-2.5 bg-white/60 hover:bg-white/95'
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Scrim de contraste medido para legibilidade WCAG AA+ no desktop */}
         <div
-          className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-r from-neutral-950/90 via-neutral-950/65 to-neutral-950/20"
+          className="pointer-events-none absolute inset-0 z-10 hidden bg-gradient-to-r from-neutral-950/90 via-neutral-950/65 to-neutral-950/20 md:block"
           aria-hidden="true"
         />
 
-        {/* Conteúdo textual fixo idêntico ao banner principal */}
-        <div className="relative z-20 flex min-h-[460px] w-full flex-col justify-center pt-10 pb-20 md:absolute md:inset-0 md:min-h-0 md:py-10">
-          <div className="w-full pl-2 pr-4 sm:pl-3 lg:pl-4">
+        {/* Conteúdo textual fixo: abaixo da foto no mobile e sobreposto à esquerda no desktop */}
+        <div className="relative z-20 flex w-full flex-col justify-center bg-neutral-950 px-4 pt-6 pb-8 md:absolute md:inset-0 md:bg-transparent md:px-0 md:py-10">
+          <div className="w-full md:pl-3 md:pr-4 lg:pl-4">
             <div className="max-w-2xl">
-              <p className="mb-3 text-xs sm:text-sm font-semibold tracking-wider text-red-400 uppercase">
+              <p className="mb-2.5 text-xs sm:text-sm font-semibold tracking-wider text-red-400 uppercase md:mb-3">
                 Energia CC Industrial · Soluções Sob Medida
               </p>
 
               <h2
                 className="font-display font-extrabold tracking-tight text-white leading-[1.08]"
                 style={{
-                  fontSize: 'clamp(1.85rem, 4vw, 3.5rem)',
+                  fontSize: 'clamp(1.65rem, 4vw, 3.5rem)',
                   textWrap: 'balance',
                 }}
               >
                 CARREGADORES DE BATERIAS – TRAFOTERA
               </h2>
 
-              <p className="mt-4 max-w-xl text-sm sm:text-base font-bold leading-relaxed text-white drop-shadow-sm">
+              <p className="mt-3.5 max-w-xl text-sm sm:text-base font-bold leading-relaxed text-white drop-shadow-sm md:mt-4">
                 A TRAFOTERA oferece soluções em carregadores de baterias com tecnologia de alta
                 eficiência, desenvolvidos para aplicações residenciais, comerciais e industriais.
                 Equipamentos para recarga rápida e convencional de veículos elétricos, eletropostos
@@ -332,8 +379,8 @@ export const BatteryChargersSection: React.FC<BatteryChargersSectionProps> = ({
           </div>
 
           {/* Botões mantidos no mesmo alinhamento do banner principal */}
-          <div className="mx-auto mt-7 w-full max-w-7xl px-4 sm:px-14 lg:px-16">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+          <div className="mx-auto mt-6 w-full max-w-7xl md:mt-7 md:px-14 lg:px-16">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
               <a
                 href={whatsappUrl}
                 target="_blank"
@@ -355,57 +402,6 @@ export const BatteryChargersSection: React.FC<BatteryChargersSectionProps> = ({
             </div>
           </div>
         </div>
-
-        {/* Setas laterais de navegação */}
-        {totalSlides > 1 && (
-          <>
-            <button
-              type="button"
-              onClick={goToPrev}
-              aria-label="Slide anterior de carregadores"
-              className="absolute bottom-4 left-4 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-neutral-950/55 text-white backdrop-blur-sm transition-colors duration-150 hover:border-red-500 hover:bg-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:left-6"
-            >
-              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              onClick={goToNext}
-              aria-label="Próximo slide de carregadores"
-              className="absolute bottom-4 right-4 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-neutral-950/55 text-white backdrop-blur-sm transition-colors duration-150 hover:border-red-500 hover:bg-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:right-6"
-            >
-              <ChevronRight className="h-5 w-5" aria-hidden="true" />
-            </button>
-
-            {/* Indicadores inferiores */}
-            <div
-              role="tablist"
-              aria-label="Seleção de imagem dos carregadores de baterias"
-              className="absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5"
-            >
-              {slides.map((slide, index) => {
-                const isActive = index === currentIndex;
-                return (
-                  <button
-                    key={`${slide.image}-${index}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-label={`Ir para a imagem ${index + 1} de ${totalSlides}`}
-                    onClick={() => goToSlide(index)}
-                    className="flex min-h-[36px] items-center justify-center px-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white rounded"
-                  >
-                    <span
-                      className={`block h-2 rounded-full transition-all duration-300 ${
-                        isActive ? 'w-8 bg-red-600' : 'w-2.5 bg-white/55 hover:bg-white/90'
-                      }`}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        )}
       </div>
 
       {/* Faixa contínua de dados-chave abaixo do banner */}
